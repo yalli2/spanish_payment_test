@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<title>결제 확인 · 후안샘의 기초 스페인어 문법</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="./"><span class="mk"><i>ㄷ</i><i>ㅇ</i><i>ㅇ</i><i>ㄷ</i></span><span>기초 스페인어 문법<small>DAINEDU · 후안샘</small></span></a></div></header>
+<div class="page">
+  <div class="card center" id="box"><div class="spin"></div><p style="color:var(--ink2)">결제를 확인하고 강의실을 열고 있어요… 창을 닫지 마세요.</p></div>
+</div>
+<script src="assets/config.js"></script>
+<script>
+(function () {
+  var C = window.SB_CONFIG, q = new URLSearchParams(location.search), box = document.getElementById("box");
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+  function done(d) {
+    box.innerHTML = '<div class="hand" style="font-size:42px;color:var(--red)">¡Muchas gracias!</div><h1 style="font-size:32px">결제가 완료됐어요</h1>' +
+      '<p class="lead">수강권이 <b>' + esc(d.email) + '</b> 계정에 저장됐어요' + (d.expiresAt ? ' · <b>' + esc(d.expiresAt) + '</b>까지' : '') + '.</p>' +
+      '<p style="margin:26px 0 8px"><a class="btn btn-pri" href="aula/">내 강의실 들어가기 →</a></p>' +
+      '<div class="au-msg au-ok" style="text-align:left;margin-top:18px">👉 강의실은 결제할 때 로그인한 계정으로 들어가요. 이메일로 가입하셨다면 메일함의 인증 링크를 먼저 눌러 주세요.</div>' +
+      (d.orderId ? '<p style="font-size:13px;color:var(--mute);margin-top:14px">주문번호 ' + esc(d.orderId) + ' · 영수증은 토스페이먼츠에서 메일로 발송됩니다.</p>' : '');
+  }
+  function err(t) {
+    box.innerHTML = '<div style="font-size:44px">⚠️</div><h1 style="font-size:28px">결제를 마무리하지 못했어요</h1><p class="lead">' + esc(t) + '</p>' +
+      '<p style="margin-top:20px"><a class="btn btn-pri" href="./?buy=1">다시 시도하기</a></p><p style="font-size:14px;color:var(--mute)">문의: <a href="mailto:' + esc(C.seller.email) + '">' + esc(C.seller.email) + '</a> (주문번호 ' + esc(q.get("orderId") || "-") + ')</p>';
+  }
+  if (q.get("demo")) {
+    box.innerHTML = '<div style="font-size:44px">🧪</div><h1 style="font-size:28px">데모 모드</h1><p class="lead">실제 결제가 연결되면 이 화면에서 결제를 승인하고 곧바로 강의실을 열어 줍니다. 지금은 결제도, 수강권 발급도 일어나지 않았어요.</p><p><a class="btn btn-ghost" href="./">처음으로</a></p>';
+    return;
+  }
+  var paymentKey = q.get("paymentKey"), orderId = q.get("orderId"), amount = q.get("amount");
+  if (!paymentKey || !orderId || !amount) return err("결제 정보가 없어요.");
+  var key = "sb:done:" + orderId;
+  try { var saved = JSON.parse(sessionStorage.getItem(key)); if (saved) return done(saved); } catch (e) {}
+  fetch(C.workerUrl.replace(/\/+$/, "") + "/api/confirm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentKey: paymentKey, orderId: orderId, amount: Number(amount) }) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (r) {
+      if (r.ok && r.j.ok) { r.j.orderId = orderId; try { sessionStorage.setItem(key, JSON.stringify(r.j)); } catch (e) {} history.replaceState(null, "", "success.html?orderId=" + encodeURIComponent(orderId)); return done(r.j); }
+      if (r.j.pending) {
+        var va = r.j.virtualAccount || {};
+        box.innerHTML = '<div style="font-size:44px">🏦</div><h1 style="font-size:28px">입금을 기다리고 있어요</h1><p class="lead">아래 계좌로 입금하시면 <b>자동으로 수강권이 발급</b>됩니다.</p>' +
+          '<div class="sum" style="text-align:left;display:block"><b>' + esc(va.bank || "") + ' ' + esc(va.accountNumber || "") + '</b><small>예금주 ' + esc(va.customerName || "") + ' · ' + esc(Number(amount).toLocaleString("ko-KR")) + '원 · ' + esc((va.dueDate || "").slice(0, 16).replace("T", " ")) + '까지</small></div>' +
+          '<p><a class="btn btn-ghost" href="aula/">입금 후 강의실로</a></p>';
+        return;
+      }
+      err(r.j.message || "잠시 후 다시 시도해 주세요. 결제가 승인되지 않았다면 돈은 빠져나가지 않습니다.");
+    }).catch(function () { err("네트워크 문제로 결제를 확인하지 못했어요. 이 페이지를 새로고침해 보세요."); });
+})();
+</script>
+</body>
+</html>

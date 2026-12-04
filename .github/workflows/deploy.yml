@@ -1,0 +1,45 @@
+# 판매 사이트 + 학습 사이트(dainedu_spanish_basic_grammar)를 함께 배포합니다.
+# main에 push할 때, 매일 새벽 3시(KST), Actions 탭에서 수동 실행할 때 동작
+name: Deploy spanish basic shop
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 18 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: yalli2/dainedu_spanish_basic_grammar
+          path: _study
+      - name: Assemble site
+        run: |
+          mkdir -p _site/study
+          rsync -a --exclude '.git' --exclude '.github' --exclude '_study' --exclude '_site' --exclude 'worker' --exclude '*.md' ./ _site/
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'README.md' --exclude 'build.py' _study/ _site/study/
+          touch _site/.nojekyll
+          du -sh _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

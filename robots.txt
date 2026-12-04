@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /aula/
+Disallow: /success.html
+Disallow: /fail.html
+Allow: /
